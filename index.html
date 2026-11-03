@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>세계 시간 변환기</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --ink: #14213d;
+  --muted: #5d6b82;
+  --line: #d6dce6;
+  --accent: #0f5fd7;
+  --accent-ink: #ffffff;
+  --accent-soft: #e3edff;
+  --ok: #1a7f4b;
+  --warn: #a86400;
+  --night: #5d6b82;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1420;
+    --surface: #182133;
+    --ink: #e8edf7;
+    --muted: #96a3ba;
+    --line: #2b374d;
+    --accent: #6da3ff;
+    --accent-ink: #0e1420;
+    --accent-soft: #1d2d4d;
+    --ok: #5fd18f;
+    --warn: #f0b34f;
+    --night: #96a3ba;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
+  line-height: 1.45;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(32px + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+main { max-width: 520px; margin: 0 auto; }
+h1 { font-size: 1.25rem; margin: 4px 0 16px; letter-spacing: -0.01em; }
+h2 { font-size: 0.9rem; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip {
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+input[type="date"], input[type="time"], select {
+  width: 100%;
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 10px 10px;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.btn {
+  flex: 1;
+  font: inherit;
+  font-size: 0.95rem;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+}
+.card.is-source { border-color: var(--accent); background: var(--accent-soft); }
+.city { font-weight: 600; font-size: 1rem; }
+.city small { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-left: 4px; }
+.time {
+  grid-row: span 2;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: right;
+  line-height: 1.1;
+}
+.time small { display: block; font-size: 0.75rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.date { color: var(--muted); font-size: 0.9rem; }
+.date b { color: var(--accent); font-weight: 700; }
+.meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+.status { font-weight: 600; }
+.status.work { color: var(--ok); }
+.status.edge { color: var(--warn); }
+.status.night { color: var(--night); }
+.remove {
+  margin-left: auto;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.add-row { margin-top: 6px; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--bg);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
+.note { color: var(--muted); font-size: 0.78rem; margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>세계 시간 변환기</h1>
+
+  <section class="panel" aria-labelledby="src-title">
+    <h2 id="src-title">어느 나라 시간으로 입력할까요?</h2>
+    <div class="chips" id="sourceChips" role="group" aria-label="기준 도시"></div>
+    <div class="inputs">
+      <div>
+        <label for="dateInput">날짜</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div>
+        <label for="timeInput">시간</label>
+        <input type="time" id="timeInput" step="300">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="nowBtn" type="button">지금 시간</button>
+      <button class="btn primary" id="copyBtn" type="button">결과 복사</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="res-title">
+    <h2 id="res-title">각 나라의 시간</h2>
+    <div id="results"></div>
+  </section>
+
+  <section class="add-row">
+    <label for="addSelect">나라 추가</label>
+    <select id="addSelect"></select>
+  </section>
+
+  <p class="note">서머타임은 자동으로 반영됩니다. 근무시간은 오전 9시~오후 6시 기준입니다.</p>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  var CITIES = [
+    { tz: 'Asia/Seoul', name: '한국', sub: '서울' },
+    { tz: 'Europe/Paris', name: '프랑스', sub: '파리' },
+    { tz: 'Europe/London', name: '영국', sub: '런던' },
+    { tz: 'Europe/Berlin', name: '독일', sub: '베를린' },
+    { tz: 'Asia/Tokyo', name: '일본', sub: '도쿄' },
+    { tz: 'Asia/Shanghai', name: '중국', sub: '베이징' },
+    { tz: 'Asia/Singapore', name: '싱가포르', sub: '' },
+    { tz: 'Asia/Dubai', name: 'UAE', sub: '두바이' },
+    { tz: 'Asia/Kolkata', name: '인도', sub: '뉴델리' },
+    { tz: 'Australia/Sydney', name: '호주', sub: '시드니' },
+    { tz: 'America/New_York', name: '미국 동부', sub: '뉴욕' },
+    { tz: 'America/Chicago', name: '미국 중부', sub: '시카고' },
+    { tz: 'America/Los_Angeles', name: '미국 서부', sub: '로스앤젤레스' }
+  ];
+  var BY_TZ = {};
+  CITIES.forEach(function (c) { BY_TZ[c.tz] = c; });
+
+  var state = {
+    active: ['Asia/Seoul', 'Europe/Paris', 'Europe/London'],
+    source: 'Asia/Seoul',
+    instant: Date.now()
+  };
+
+  /* 저장된 설정 불러오기 (저장소를 못 쓰는 환경이면 기본값 사용) */
+  try {
+    var saved = JSON.parse(localStorage.getItem('tzconv-v1') || 'null');
+    if (saved && Array.isArray(saved.active)) {
+      var valid = saved.active.filter(function (t) { return BY_TZ[t]; });
+      if (valid.length) {
+        state.active = valid;
+        state.source = valid.indexOf(saved.source) >= 0 ? saved.source : valid[0];
+      }
+    }
+  } catch (e) {}
+  function save() {
+    try { localStorage.setItem('tzconv-v1', JSON.stringify({ active: state.active, source: state.source })); } catch (e) {}
+  }
+
+  /* ---------- 시간대 계산 ---------- */
+  var fmtCache = {};
+  function partsFmt(tz) {
+    if (!fmtCache[tz]) {
+      fmtCache[tz] = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+    }
+    return fmtCache[tz];
+  }
+  function parts(ts, tz) {
+    var o = {};
+    partsFmt(tz).formatToParts(new Date(ts)).forEach(function (p) {
+      if (p.type !== 'literal') o[p.type] = parseInt(p.value, 10);
+    });
+    o.hour = o.hour % 24;
+    return o;
+  }
+  function offsetMin(ts, tz) {
+    var p = parts(ts, tz);
+    var asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    return Math.round((asUtc - Math.floor(ts / 60000) * 60000) / 60000);
+  }
+  function wallToInstant(y, m, d, h, mi, tz) {
+    var guess = Date.UTC(y, m - 1, d, h, mi);
+    var o = offsetMin(guess, tz);
+    var t = guess - o * 60000;
+    var o2 = offsetMin(t, tz);
+    if (o2 !== o) t = guess - o2 * 60000;
+    return t;
+  }
+  function offsetLabel(min) {
+    var sign = min >= 0 ? '+' : '-';
+    var a = Math.abs(min);
+    var h = Math.floor(a / 60), m = a % 60;
+    return 'UTC' + sign + h + (m ? ':' + (m < 10 ? '0' : '') + m : '');
+  }
+  function isDst(ts, tz) {
+    var y = new Date(ts).getUTCFullYear();
+    var jan = offsetMin(Date.UTC(y, 0, 1), tz);
+    var jul = offsetMin(Date.UTC(y, 6, 1), tz);
+    return jan !== jul && offsetMin(ts, tz) === Math.max(jan, jul);
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dayNum(p) { return Math.round(Date.UTC(p.year, p.month - 1, p.day) / 86400000); }
+
+  var dateFmtCache = {};
+  function dateText(ts, tz) {
+    if (!dateFmtCache[tz]) {
+      dateFmtCache[tz] = new Intl.DateTimeFormat('ko-KR', { timeZone: tz, month: 'long', day: 'numeric', weekday: 'short' });
+    }
+    return dateFmtCache[tz].format(new Date(ts));
+  }
+  function ampm(p) {
+    var h12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
+    return (p.hour < 12 ? '오전 ' : '오후 ') + h12 + ':' + pad(p.minute);
+  }
+  function cityLabel(c) { return c.name + (c.sub ? ' ' + c.sub : ''); }
+
+  /* ---------- 화면 ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var chipsEl = $('sourceChips'), resultsEl = $('results'), addEl = $('addSelect');
+  var dateIn = $('dateInput'), timeIn = $('timeInput');
+
+  function renderChips() {
+    chipsEl.innerHTML = '';
+    state.active.forEach(function (tz) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = BY_TZ[tz].name;
+      b.setAttribute('aria-pressed', tz === state.source ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        state.source = tz;
+        save();
+        render();
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function syncInputs() {
+    var p = parts(state.instant, state.source);
+    dateIn.value = p.year + '-' + pad(p.month) + '-' + pad(p.day);
+    timeIn.value = pad(p.hour) + ':' + pad(p.minute);
+  }
+
+  function renderResults() {
+    resultsEl.innerHTML = '';
+    var srcDay = dayNum(parts(state.instant, state.source));
+    state.active.forEach(function (tz) {
+      var c = BY_TZ[tz];
+      var p = parts(state.instant, tz);
+      var diff = dayNum(p) - srcDay;
+      var off = offsetMin(state.instant, tz);
+
+      var card = document.createElement('div');
+      card.className = 'card' + (tz === state.source ? ' is-source' : '');
+
+      var city = document.createElement('div');
+      city.className = 'city';
+      city.textContent = c.name;
+      if (c.sub) { var s = document.createElement('small'); s.textContent = c.sub; city.appendChild(s); }
+
+      var time = document.createElement('div');
+      time.className = 'time';
+      time.textContent = pad(p.hour) + ':' + pad(p.minute);
+      var t2 = document.createElement('small');
+      t2.textContent = ampm(p);
+      time.appendChild(t2);
+
+      var date = document.createElement('div');
+      date.className = 'date';
+      date.textContent = dateText(state.instant, tz);
+      if (diff !== 0) {
+        var b = document.createElement('b');
+        b.textContent = ' ' + (diff === -1 ? '전날' : diff === 1 ? '다음날' : (diff > 0 ? '+' : '') + diff + '일');
+        date.appendChild(b);
+      }
+
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var st = document.createElement('span');
+      var h = p.hour + p.minute / 60;
+      if (h >= 9 && h < 18) { st.className = 'status work'; st.textContent = '근무시간'; }
+      else if ((h >= 7 && h < 9) || (h >= 18 && h < 22)) { st.className = 'status edge'; st.textContent = '근무시간 외'; }
+      else { st.className = 'status night'; st.textContent = '야간'; }
+      var of = document.createElement('span');
+      of.textContent = offsetLabel(off) + (isDst(state.instant, tz) ? ' · 서머타임' : '');
+      meta.appendChild(st);
+      meta.appendChild(of);
+      if (state.active.length > 1) {
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'remove';
+        rm.textContent = '삭제';
+        rm.setAttribute('aria-label', c.name + ' 삭제');
+        rm.addEventListener('click', function () { removeCity(tz); });
+        meta.appendChild(rm);
+      }
+
+      card.appendChild(city);
+      card.appendChild(time);
+      card.appendChild(date);
+      card.appendChild(meta);
+      resultsEl.appendChild(card);
+    });
+  }
+
+  function renderAdd() {
+    addEl.innerHTML = '';
+    var first = document.createElement('option');
+    first.value = '';
+    first.textContent = '추가할 나라 선택';
+    addEl.appendChild(first);
+    CITIES.forEach(function (c) {
+      if (state.active.indexOf(c.tz) >= 0) return;
+      var o = document.createElement('option');
+      o.value = c.tz;
+      o.textContent = cityLabel(c);
+      addEl.appendChild(o);
+    });
+    addEl.disabled = addEl.options.length <= 1;
+  }
+
+  function render() {
+    renderChips();
+    syncInputs();
+    renderResults();
+    renderAdd();
+  }
+
+  function removeCity(tz) {
+    if (state.active.length <= 1) return;
+    state.active = state.active.filter(function (t) { return t !== tz; });
+    if (state.source === tz) state.source = state.active[0];
+    save();
+    render();
+  }
+
+  /* ---------- 입력 처리 ---------- */
+  function onInput() {
+    if (!dateIn.value || !timeIn.value) return;
+    var d = dateIn.value.split('-').map(Number);
+    var t = timeIn.value.split(':').map(Number);
+    state.instant = wallToInstant(d[0], d[1], d[2], t[0], t[1], state.source);
+    renderResults();
+  }
+  dateIn.addEventListener('input', onInput);
+  timeIn.addEventListener('input', onInput);
+
+  $('nowBtn').addEventListener('click', function () {
+    state.instant = Date.now();
+    syncInputs();
+    renderResults();
+  });
+
+  addEl.addEventListener('change', function () {
+    if (!addEl.value) return;
+    state.active.push(addEl.value);
+    save();
+    render();
+  });
+
+  /* ---------- 복사 ---------- */
+  var toastEl = $('toast'), toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1800);
+  }
+  function summary() {
+    var lines = state.active.map(function (tz) {
+      var c = BY_TZ[tz], p = parts(state.instant, tz);
+      return c.name + ' ' + dateText(state.instant, tz) + ' ' + pad(p.hour) + ':' + pad(p.minute);
+    });
+    return lines.join('\n');
+  }
+  $('copyBtn').addEventListener('click', function () {
+    var text = summary();
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(ok ? '복사했어요' : '복사에 실패했어요');
+      } catch (e) { toast('복사에 실패했어요'); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('복사했어요'); }, fallback);
+    } else { fallback(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
